@@ -4,10 +4,21 @@
 
 ### Added
 
+- **Development-mode warning for an unknown value of an enumerated attribute** (`appearance`, `status`). A template attribute string is not
+  type-checked, and a value outside the list matches no style rule, so the element silently rendered as if the attribute were
+  unset — nothing in the console. It now logs one `console.warn` per element, attribute and value in development builds,
+  naming the values that are accepted; rendering is unchanged and production builds do nothing. Built on `UElement.enumerated`
+  of `@iyulab/components`.
 - **`custom-elements.json` — a Custom Elements Manifest for every element.** The package ships `dist/custom-elements.json`
   (`@iyulab/enterprise/dist/custom-elements.json`, declared in the `customElements` field of `package.json`) so editors,
   documentation tools and AI agents can read each element's attributes, properties, events, slots and CSS parts without
   parsing the source. It is generated at build time (`npm run analyze`).
+
+### Changed
+
+- **Requires `@iyulab/components` ≥ 3.2.0** (the peer range was `>=3.0.0`). The enumerated-attribute lists above use
+  `enumeratedValues` from that release; with an older components the module fails to load.
+
 
 ## [0.39.1] - 2026-11-11
 

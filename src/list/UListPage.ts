@@ -4,6 +4,7 @@ import { UElement } from '@iyulab/components/dist/components/UElement.js';
 import { bindSource, type ViewSource } from './bindSource.js';
 import { writable } from './viewProperty.js';
 import { styles } from './UListPage.styles.js';
+import { enumeratedValues } from "@iyulab/components/dist/utilities/enumerated.js";
 
 /** 목록이 지금 보이는 상태 — 호스트의 `status` 속성으로 반영된다. */
 export type ListPageStatus = 'loading' | 'error' | 'empty' | 'ready';
@@ -69,6 +70,13 @@ type SlotName = typeof SLOTS[number];
  */
 @customElement('u-list-page')
 export class UListPage extends UElement {
+  /** 목록 밖의 값은 어떤 규칙에도 안 걸려 조용히 기본 모양이 된다 — 개발 모드에서 한 번 알린다(`UElement.enumerated`). */
+  static override enumerated = {
+    ...super.enumerated,
+    appearance: enumeratedValues<ListPageAppearance>()(['plain', 'card']),
+    status: enumeratedValues<ListPageStatus>()(['loading', 'error', 'empty', 'ready']),
+  };
+
   static styles = [super.styles, styles];
 
   /** 목록의 데이터 소스 — `createODataSource` · `createArraySource`(flex-table)의 모양(`ViewSource`). */
