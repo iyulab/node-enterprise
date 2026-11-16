@@ -16,6 +16,7 @@
 
 ### Changed
 
+- **`FormSection` with a title is a named group, and its title colour is a token.** The section is `role="group"` labelled by its title (`aria-labelledby`), so assistive technology reads which section a field belongs to — the same information as `fieldset` + `legend`, with the look unchanged. The title colour is `--form-section-title-color` (default: the accent colour one step darker, as before), so a theme restyles it from CSS — an inline value cannot be overridden by consumer CSS, a `var()` can. A section without a title is not a group.
 - **Requires `@iyulab/components` ≥ 3.2.0** (the peer range was `>=3.0.0`). The enumerated-attribute lists above use
   `enumeratedValues` from that release; with an older components the module fails to load.
 
