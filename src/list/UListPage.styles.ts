@@ -8,6 +8,10 @@ export const styles = css`
     flex-direction: column;
     gap: var(--list-page-gap, var(--u-space-md, 12px));
     min-width: 0;
+    /* 화면이 높이를 주면(세로 flex 부모 — 셸의 콘텐츠 영역) 그 높이를 채운다: 자료가 적어도 같은 모양의 화면.
+       부모가 높이를 주지 않으면 flex 비율은 효과가 없어 내용 높이 그대로다 — 켜고 끄는 선택지를 두지 않는다. */
+    flex: 1 1 auto;
+    min-height: 0;
   }
 
   :host([hidden]) {
@@ -43,6 +47,7 @@ export const styles = css`
   [part~='view'] {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
     min-width: 0;
     min-height: 0;
   }
@@ -65,7 +70,9 @@ export const styles = css`
   :host([appearance='card']) [part~='surface'] {
     display: flex;
     flex-direction: column;
+    flex: 1 1 auto;
     min-width: 0;
+    min-height: 0;
     border: 1px solid var(--u-border-color, #E0E0E0);
     border-radius: var(--u-radius-xl, 8px);
     background-color: var(--u-panel-bg-color, #FFFFFF);

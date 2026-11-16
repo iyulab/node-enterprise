@@ -19,6 +19,12 @@
 - **Requires `@iyulab/components` ≥ 3.2.0** (the peer range was `>=3.0.0`). The enumerated-attribute lists above use
   `enumeratedValues` from that release; with an older components the module fails to load.
 
+### Fixed
+
+- **`u-list-page` fills the height its screen gives it.** In a screen whose content area has a definite height (a column flex parent), the card
+  surface and the view were sized by their content, so a list with few or no rows shrank and left the window empty below the card — the same
+  screen grew and shrank with the data. The host, the card surface and the view now take the remaining height (`flex: 1 1 auto`, `min-height: 0`).
+  A parent that gives no height is unaffected: a flex ratio has no effect there and the page keeps its content height.
 
 ## [0.39.1] - 2026-11-11
 
