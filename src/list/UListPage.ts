@@ -5,6 +5,7 @@ import { bindSource, type ViewSource } from './bindSource.js';
 import { writable } from './viewProperty.js';
 import { styles } from './UListPage.styles.js';
 import { enumeratedValues } from "@iyulab/components/dist/utilities/enumerated.js";
+import { setCustomState } from "@iyulab/components/dist/utilities/customState.js";
 
 /** 목록이 지금 보이는 상태 — 호스트의 `status` 속성으로 반영된다. */
 export type ListPageStatus = 'loading' | 'error' | 'empty' | 'ready';
@@ -220,7 +221,7 @@ export class UListPage extends UElement {
   /** 보이는 뷰의 선택 수 → `:state(selected)`. */
   private applySelected() {
     const count = this.activeView ? this.selections.get(this.activeView) ?? 0 : 0;
-    this.internals?.states?.[count > 0 ? 'add' : 'delete']('selected');
+    setCustomState(this.internals, 'selected', count > 0);
   }
 
   /**

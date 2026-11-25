@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+### Fixed
+
+- `u-list-page` no longer throws `SyntaxError ... must start with '--'` while a view reports a selection on Chrome and Edge
+  90–124, which refuse a plain custom-state name. `:state(selected)` is published through the new `setCustomState` helper of
+  `@iyulab/components` (as `--selected` there), and the filter row's `:state(field)` rule reads both forms. Needs
+  `@iyulab/components` 3.3.0 or later; behaviour on Chrome and Edge 125+, Firefox and Safari is unchanged.
+
 ## [0.40.0] - 2026-11-16
 
 ### Added
