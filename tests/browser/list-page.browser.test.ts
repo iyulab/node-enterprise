@@ -6,6 +6,7 @@ import '@iyulab/components/dist/components/select/USelect.js';
 import '@iyulab/components/dist/components/option/UOption.js';
 import type { UPagination } from '@iyulab/components/dist/components/pagination/UPagination.js';
 import '../../src/list-page';
+import { createQuerySource, type ViewQuery, type ViewQueryResult } from '../../src/list-page';
 import type { UListPage } from '../../src/list/UListPage';
 import type { ViewSource, ViewSourceState, ViewSortCriterion } from '../../src/list/bindSource';
 
@@ -256,6 +257,37 @@ describe('u-list-page — 상태와 빈·오류 영역', () => {
     src.set({ loading: true });
     await page.updateComplete;
     expect(page.status).toBe('ready');
+  });
+
+  it('첫 불러오기에 loading 영역이 뷰·페이저 대신 보이고, 행이 있는 동안의 새로 고침에는 서지 않는다', async () => {
+    const asked: { query: ViewQuery; resolve(r: ViewQueryResult<{ id: number }>): void }[] = [];
+    const source = createQuerySource<{ id: number }>((query) => new Promise((resolve) => { asked.push({ query, resolve }); }));
+    const page = await mount(full.replace('<p slot="empty">', '<p slot="loading">Rows…</p><p slot="empty">'), source);
+    const shown = () => ['p[slot="loading"]', 'fake-view', 'u-pagination', 'p[slot="empty"]']
+      .filter((s) => page.querySelector(s)!.getBoundingClientRect().height > 0 || (s === 'fake-view' && page.querySelector(s)!.assignedSlot!.parentElement!.hidden === false));
+    const answer = async (r: ViewQueryResult<{ id: number }>) => {
+      await new Promise((ok) => setTimeout(ok, 20));
+      asked[asked.length - 1].resolve(r);
+      await new Promise((ok) => setTimeout(ok, 20));
+      await page.updateComplete;
+    };
+    await page.updateComplete;
+    expect(shown()).toEqual(['p[slot="loading"]']);
+    await answer({ data: [{ id: 1 }], totalCount: 50 });
+    expect(shown()).toEqual(['fake-view', 'u-pagination']);
+    source.refresh();
+    await new Promise((ok) => setTimeout(ok, 20));
+    expect(source.getState().loading).toBe(true);
+    expect(shown()).toEqual(['fake-view', 'u-pagination']);
+    await answer({ data: [], totalCount: 0 });
+    expect(shown()).toEqual(['p[slot="empty"]']);
+  });
+
+  it('NEGATIVE loading 슬롯이 없으면 불러오는 동안에도 뷰가 그대로 보인다', async () => {
+    const page = await mount(full, createSource({ loading: true, data: [], totalCount: 0 }));
+    await page.updateComplete;
+    expect(page.status).toBe('loading');
+    expect(page.querySelector('fake-view')!.assignedSlot!.parentElement!.hidden).toBe(false);
   });
 
   it('오류면 오류 영역이 뷰·페이저 대신 보인다', async () => {

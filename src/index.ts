@@ -19,6 +19,7 @@ export * from './data/field-errors';
 
 // List — 프레임워크 중립 소스를 «뷰 어휘» 를 말하는 요소(표 · 카드 · 페이저 · 검색 칸)에 묶는다
 export * from './list/bindSource';
+export * from './list/querySource';
 
 // Auth — 쿠키 세션 인증 클라이언트 + 권한 스냅샷 store
 export * from './auth/permissions';

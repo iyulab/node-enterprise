@@ -5,7 +5,7 @@
  * 같은 모양으로 이벤트를 낸다(루트 `table-vocab-check` 가 그 어휘를 잰다). 그러므로 «목록 화면» 의 배선은 뷰마다 다르지
  * 않다 — 소스 상태를 뷰의 속성에 쓰고, 뷰의 이벤트를 소스 조작으로 돌린다. 그 한 가지를 여기서 한다.
  *
- * 소스는 구조로만 안다(`ViewSource`) — `@iyulab/flex-table/odata` 의 `createODataSource`·`createArraySource` 가 그 모양이지만
+ * 소스는 구조로만 안다(`ViewSource`) — 이 패키지의 `createQuerySource`(조회 함수)와 `@iyulab/flex-table/odata` 의 `createODataSource`·`createArraySource` 가 그 모양이지만
  * 이 패키지는 flex-table 에 의존하지 않는다. 뷰도 구조로만 안다 — 요소가 **가진** 속성만 쓰고(카드 뷰에는 정렬이 없다),
  * 이벤트를 내지 않는 요소에는 리스너가 그냥 아무 일도 하지 않는다.
  */

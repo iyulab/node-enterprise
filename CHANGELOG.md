@@ -1,5 +1,15 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`createQuerySource(load, options?)`: a list source from one query function**, for a list API that is not OData (REST,
+  GraphQL). It holds the page, sort, search, filters, loading and error for `u-list-page` and `bindSource`, drops late answers,
+  goes back to the first page when a condition changes, and has `refresh()`. What comes with the rows is kept as `extra`.
+- **`slot="loading"` of `u-list-page`**: what to show in place of the view and the pager during the first load, such as rows of
+  `u-skeleton`. Without it the view shows its own message, as before.
+
 ## [0.40.1] - 2026-11-28
 
 ### Fixed

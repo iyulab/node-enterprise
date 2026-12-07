@@ -19,11 +19,11 @@ const warnedVocabulary = new WeakSet<Element>();
 /** 그려지지 않는 자식 경고를 이미 낸 요소. */
 const warnedUnslotted = new WeakSet<Element>();
 /** 모든 영역 — 채워지지 않은 영역은 상자째 빠진다. */
-const SLOTS = ['header', 'filters', 'applied', 'toolbar', 'view', 'pager', 'empty', 'error'] as const;
+const SLOTS = ['header', 'filters', 'applied', 'toolbar', 'view', 'pager', 'loading', 'empty', 'error'] as const;
 type SlotName = typeof SLOTS[number];
 
 /**
- * 목록 화면의 골격 — 머리 · 필터 · 툴바 · 뷰 · 페이저 · 빈/오류 영역을 슬롯으로 두고, 프레임워크 중립 소스를 뷰와 페이저에
+ * 목록 화면의 골격 — 머리 · 필터 · 툴바 · 뷰 · 페이저 · 로딩/빈/오류 영역을 슬롯으로 두고, 프레임워크 중립 소스를 뷰와 페이저에
  * 묶는다(`bindSource`).
  *
  * 골격은 **표를 그리지 않는다.** 무엇을 그릴지는 `slot="view"` 에 놓인 요소가 정한다 — «뷰 어휘»(`data` · `loading` · `error` ·
@@ -36,6 +36,8 @@ type SlotName = typeof SLOTS[number];
  *   (`u-select searchable`)이 선택지를 거르며 내는 같은 이름의 이벤트는 목록 검색어가 아니다 — 필터에 그대로 둔다.
  * - **빈·오류**: 소스가 오류면 `slot="error"`, 결과가 비면 `slot="empty"` 를 뷰와 페이저 대신 보인다. 그 슬롯이 비어 있으면
  *   뷰가 자기 표시(두 표가 이미 그리는 오류·빈 문구)를 그대로 보인다.
+ * - **첫 불러오기**: 아직 행이 없는 동안 `slot="loading"`(예: `u-skeleton` 줄)을 같은 규칙으로 보인다. 이미 행이 있으면 새로 고치는
+ *   동안에도 뷰가 그대로다.
  * - **상태**: 호스트 `status` 속성(`loading` · `error` · `empty` · `ready`) — 소비자 CSS 와 시험이 읽는다.
  * - **적용된 조건**: `slot="applied"` 에 지금 걸린 조건(예: `u-chip removable`)을 둔다 — 필터 아래 한 줄로 감기고,
  *   마지막 칩이 빠지면 영역째 접힌다. 칩을 지웠을 때 조건을 푸는 것은 화면의 몫이다(칩의 `remove` 를 듣는다).
@@ -54,6 +56,7 @@ type SlotName = typeof SLOTS[number];
  * @slot toolbar - 뷰 위의 동작 줄
  * @slot view - 뷰 요소(여럿이면 `view-name` 으로 고른다) — 뷰를 감싼 레이아웃도 된다(소스는 그 안의 첫 뷰에)
  * @slot pager - 페이저(예: `u-pagination`) — 소스에 묶인다
+ * @slot loading - 처음 불러오는 동안(행이 아직 없음) 뷰 대신 보일 것
  * @slot empty - 결과가 없을 때 뷰 대신 보일 것
  * @slot error - 소스가 오류일 때 뷰 대신 보일 것
  *
@@ -65,7 +68,7 @@ type SlotName = typeof SLOTS[number];
  * @csspart toolbar
  * @csspart view
  * @csspart pager
- * @csspart status - 빈·오류 영역
+ * @csspart status - 로딩·빈·오류 영역
  *
  * @cssprop --list-page-gap - 영역 사이 간격(기본 `var(--u-space-md)`)
  */
@@ -80,7 +83,7 @@ export class UListPage extends UElement {
 
   static styles = [super.styles, styles];
 
-  /** 목록의 데이터 소스 — `createODataSource` · `createArraySource`(flex-table)의 모양(`ViewSource`). */
+  /** 목록의 데이터 소스 — `createQuerySource`(조회 함수) · `createODataSource` · `createArraySource`(flex-table)의 모양(`ViewSource`). */
   @property({ attribute: false }) source?: ViewSource;
 
   /** 보일 뷰의 `view-name`. 없으면 첫 뷰. */
@@ -179,6 +182,7 @@ export class UListPage extends UElement {
           <slot name="view" @slotchange=${this.onSlotChange}></slot>
         </div>
         <div part="region status" ?hidden=${panel === null}>
+          <slot name="loading" ?hidden=${panel !== 'loading'} @slotchange=${this.onSlotChange}></slot>
           <slot name="empty" ?hidden=${panel !== 'empty'} @slotchange=${this.onSlotChange}></slot>
           <slot name="error" ?hidden=${panel !== 'error'} @slotchange=${this.onSlotChange}></slot>
         </div>
@@ -190,10 +194,9 @@ export class UListPage extends UElement {
   }
 
   /** 뷰 대신 보일 영역 — 그 상태이고 그 슬롯이 채워졌을 때만. */
-  private panel(): 'empty' | 'error' | null {
-    if (this.status === 'error' && this.filled.has('error')) return 'error';
-    if (this.status === 'empty' && this.filled.has('empty')) return 'empty';
-    return null;
+  private panel(): 'loading' | 'empty' | 'error' | null {
+    const { status } = this;
+    return status !== 'ready' && this.filled.has(status) ? status : null;
   }
 
   private assigned(name: SlotName): Element[] {

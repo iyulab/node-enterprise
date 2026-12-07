@@ -116,9 +116,11 @@ an element that speaks the list view vocabulary — `flex-table`, `u-rich-table`
 search box (`u-input type="search"`). It writes `data`, `totalCount`, `loading`, `error`, `sortCriteria`, `filters`, `page`, `pageSize` (only those the
 element has) and turns `sort-change`, `page-change`, `search` and `filter-change` into source calls. `SourceBinding` is the Lit adapter.
 
+`createQuerySource(load)` makes such a source from one query function, for a list API that is not OData (REST, GraphQL).
+
 `<u-list-page>` (`@iyulab/enterprise/list-page`; React: `ListPage` from `/react`) is the list screen as slots —
-header, filters, toolbar, view, pager, empty, error. It binds its views and pager to `source`, shows the view named by
-`view`, and swaps in the empty or error slot. It draws no table; the view in the slot does.
+header, filters, toolbar, view, pager, loading, empty, error. It binds its views and pager to `source`, shows the view named by
+`view`, and swaps in the loading, empty or error slot. It draws no table; the view in the slot does.
 
 Details: [references/list.md](./references/list.md).
 

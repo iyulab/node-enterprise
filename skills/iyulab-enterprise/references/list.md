@@ -6,7 +6,7 @@ import { bindSource, SourceBinding } from '@iyulab/enterprise';
 
 A list screen is the same wiring whichever view shows it. `flex-table`, `u-rich-table`, `u-data-view` (cards) and
 `u-pagination` take the same state properties and fire the same events, and the data sources of
-`@iyulab/flex-table` (`createODataSource`, `createArraySource`) hold that state. `bindSource(source, element)` joins
+`@iyulab/flex-table` (`createODataSource`, `createArraySource`) and `createQuerySource` of this package hold that state. `bindSource(source, element)` joins
 the two:
 
 | Direction | Name | Source side |
@@ -34,13 +34,50 @@ table.addEventListener('row-activate', (e) => openOrder(e.detail.id));
 `bindSource` subscribes to the source, so an OData source starts loading when the first element is bound. The source
 is known by its shape (`ViewSource`) — this package does not depend on `@iyulab/flex-table`.
 
+## A list that is not OData: `createQuerySource`
+
+```ts
+import { createQuerySource } from '@iyulab/enterprise'; // also from '@iyulab/enterprise/list-page'
+```
+
+A source from one query function — REST, GraphQL, RPC. It holds the page, sort, search, filters, loading and error; you
+turn the conditions into a request and the answer into `{ data, totalCount }`:
+
+```ts
+type Counts = { open: number; closed: number };
+
+const orders = createQuerySource<Order, Counts>(async ({ page, pageSize, sortCriteria, search, signal }) => {
+  const [sort] = sortCriteria;
+  const query = new URLSearchParams({ page: `${page + 1}`, pageSize: `${pageSize}`, q: search });
+  if (sort) query.set('sort', `${sort.key}:${sort.direction}`);
+  const res = await fetch(`/api/orders?${query}`, { signal });
+  if (!res.ok) throw new Error(`Could not read the orders (${res.status})`);
+  const { items, total, counts } = await res.json();
+  return { data: items, totalCount: total, extra: counts };
+}, { pageSize: 20 });
+
+document.querySelector('u-list-page')!.source = orders;
+orders.refresh(); // after a save: the same conditions again
+```
+
+- `page` counts from **0** here and in the state; add 1 for an API that counts from 1.
+- The last conditions win: a new request aborts the previous `signal`, and a late answer is dropped.
+- A new sort, search, filter or page size goes back to the first page. If the page shown no longer exists, the last one is read.
+- `extra` carries what comes with the rows (counts per status, totals) to `getState().extra`.
+- What the function throws is `getState().error`, as it is.
+- Requests go out only while something listens (a bound element, or your own `subscribe`), and calls in the same tick are
+  one request. A condition of the screen's own (a status tab your function reads) is `setPage(0)` and `refresh()`.
+- Options, read once: `pageSize` (20), `initialPage`, `initialSort`, `initialSearch`, `initialFilters`.
+- React: keep one source per screen — `const [orders] = useState(() => createQuerySource(load))` — and read it with
+  `useSyncExternalStore(orders.subscribe, orders.getState)`.
+
 ## The list skeleton: `u-list-page`
 
 ```ts
 import '@iyulab/enterprise/list-page'; // registers <u-list-page>
 ```
 
-A list screen as slots — header, filters, applied, toolbar, view, pager, empty, error — with a source bound to the
+A list screen as slots — header, filters, applied, toolbar, view, pager, loading, empty, error — with a source bound to the
 view and the pager. The skeleton does not draw a table: whatever sits in `slot="view"` does, as long as it speaks the view
 vocabulary above.
 
@@ -52,6 +89,7 @@ vocabulary above.
   <flex-table slot="view" view-name="table"></flex-table>
   <u-data-view slot="view" view-name="card"></u-data-view>
   <u-pagination slot="pager"></u-pagination>
+  <div slot="loading"><u-skeleton></u-skeleton><u-skeleton></u-skeleton><u-skeleton></u-skeleton></div>
   <u-empty-state slot="empty" title="No orders"></u-empty-state>
   <u-empty-state slot="error" variant="error" title="Could not load orders"></u-empty-state>
 </u-list-page>
@@ -68,11 +106,12 @@ page.source = createODataSource<Order>('/api/orders', { pageSize: 20 });
 | List with a side preview | put the layout in `slot="view"` — `<u-master-detail-layout slot="view">` with the table as its default content and the preview in `slot="detail"`. The skeleton binds the table inside, and the preview starts level with the table, below the filters and the toolbar. Fill the preview from the table's `selection-change` or `row-activate` — the skeleton does not wire selection to the preview |
 | Table ↔ cards | give each view a `view-name` and set `view` on the skeleton; the others get `hidden` (the skeleton owns `hidden` on its views). Without `view` the first view shows. Hidden views stay bound, so switching is instant |
 | Search | a `search { query }` from the header, filters or toolbar becomes `setSearch(query)`. A searchable `u-select` fires `query-change` (components 3.0) while it narrows its own options — a different name, so it is not a list search and a searchable select can sit in `filters` |
+| First load | `slot="loading"` replaces the view and the pager while `status` is `loading` — the first load, or a new search from an empty list. Rows of `u-skeleton` keep the height steady. While rows are shown, reading again leaves them in place. Leave the slot out and the view shows its own message |
 | Empty and error | `slot="error"` replaces the view and the pager while the source has an error; `slot="empty"` while the result is empty. Leave a slot out and the view shows its own message (both tables draw one) |
 | Status | the `status` attribute is `loading` (first load, no rows yet), `error`, `empty` or `ready` — for CSS and tests |
 | Selected | `:state(selected)` is set while the visible view reports a selection (`selection-change` with a non-empty `selectedIds`) — style the card toolbar as a bulk-action bar with `u-list-page:state(selected)::part(toolbar)`. A hidden view's selection does not count; the skeleton only reads the selection, it does not bind it. Engines without `:state()` ignore the rule |
 | Applied conditions | `slot="applied"` holds the conditions in force — `u-chip removable` per condition — in a wrapping row under the filters, more tightly spaced than the filters. When the last chip goes the row folds and leaves no gap. Removing the condition when its chip is removed is the screen's job (listen to the chip's `remove`) |
-| One surface | `appearance="card"` puts the toolbar, the view (or the empty / error panel) and the pager on one surface: one border, lines between the regions instead of gaps, the pager padded. The toolbar runs edge to edge — an action row (`u-action-bar`) or a toolbar pattern brings its own padding and its selected tint. A view that draws its own frame (`flex-table`, `u-rich-table`) loses it inside the surface. The header, filters and applied conditions stay outside. Default `plain` |
+| One surface | `appearance="card"` puts the toolbar, the view (or the loading / empty / error panel) and the pager on one surface: one border, lines between the regions instead of gaps, the pager padded. The toolbar runs edge to edge — an action row (`u-action-bar`) or a toolbar pattern brings its own padding and its selected tint. A view that draws its own frame (`flex-table`, `u-rich-table`) loses it inside the surface. The header, filters and applied conditions stay outside. Default `plain` |
 | Spacing | `--list-page-gap` (default `var(--u-space-md)`) — between the regions, and between the elements of the `filters` region, which sit in a row that wraps when narrow, aligned at the bottom so a labelled field and an unlabelled button share a line. `toolbar` gives its element the full width — an action row (`u-action-bar`) goes there. Regions with nothing in them take no space. Parts: `region` plus `header`, `filters`, `applied`, `toolbar`, `view`, `pager`, `status`, and `surface` (the box around toolbar · view · status · pager — it is a box only with `appearance="card"`) |
 
 Selection and opening a row stay on the view (`selection-change`, `row-activate`) — the skeleton reads the selection
