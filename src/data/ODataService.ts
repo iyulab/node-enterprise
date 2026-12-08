@@ -15,7 +15,7 @@
  * })
  * const rows = await svc.odataGet<BankAccount>('BankAccounts', { $top: '20' })
  */
-import { HttpClient, type HttpResponse, type RequestOptions } from '@iyulab/http-client'
+import { CanceledError, HttpClient, IncompleteResponseError, type HttpResponse, type RequestOptions } from '@iyulab/http-client'
 import buildQuery from 'odata-query'
 import { parseBody, readErrorEnvelope, showsServerMessage } from './error-envelope'
 import { messages as registry, type EnterpriseMessageKey } from '../helpers/messages'
@@ -45,7 +45,7 @@ const notifiedFailures = new WeakSet<object>()
  * 쓰기(`odataPost/Patch/Delete`·`apiPost/Put/Patch/Delete`) 실패는 알린 뒤 다시 던지고, 읽기·`*Quiet`·401 은
  * 알리지 않는다 — 그 정책의 결과를 경계(전역 `unhandledrejection` 핸들러·error boundary)가 서비스 인스턴스
  * 없이 읽는 자리다: `if (!wasNotified(err)) toast(message)`. `ApiError` 는 같은 사실을 `err.notified` 로도 준다.
- * 네트워크 실패처럼 `ApiError` 가 아닌 것도 쓰기 경로에서 알렸다면 `true` 다.
+ * `ApiError` 가 아닌 것(읽을 수 없는 본문 등)도 쓰기 경로에서 알렸다면 `true` 다.
  */
 export function wasNotified(error: unknown): boolean {
   return typeof error === 'object' && error !== null && notifiedFailures.has(error)
@@ -68,6 +68,7 @@ export interface ApiErrorInit {
  * `Error` 를 상속하므로 기존 `e instanceof Error`/`e.message` 소비처는 그대로 동작한다.
  */
 export class ApiError extends Error {
+  /** HTTP 상태. 응답을 (다) 받지 못한 실패는 `0` 이고 전송이 던진 예외가 `cause` 에 있다. */
   readonly status: number
   /**
    * 서버가 정한 거절 코드 — OData v4 오류 봉투의 `error.code`(없으면 최상위 `code` → `Code`). 같은 상태 안에서
@@ -118,6 +119,8 @@ export interface ODataServiceMessages {
   sessionExpired: string
   /** status별 매핑이 없을 때의 폴백 */
   requestFailed: string
+  /** 응답을 받지 못함(네트워크 · 오프라인 · 응답 도중 끊김) — `status` 0 인 `ApiError` 의 문구 */
+  networkError: string
   /** 서버 문장을 보이지 않을 때(없음 · 200자 초과 · `serverMessages` 정책) status → 친화 메시지 */
   http: Record<number, string>
 }
@@ -355,6 +358,8 @@ export interface ODataService {
    * 를 거쳤다). 그 어긋남 때문에 *"응답이 왔는가"* 만 묻는 연결 프로브가 401 을 「끊김」으로
    * 세었다 — 서버가 살아서 거절한 것인데도. 선언이 옳고 구현이 틀렸던 자리라 구현을 고쳤다.
    *
+   * 응답이 없던 실패도 전송이 던진 예외(`TypeError`) 그대로다 — `ApiError` 로 바꾸지 않는다.
+   *
    * `opts.signal` 로 끊으면 다른 메서드처럼 **`signal.reason` 을 그대로** 던진다 — 서버가 오래 답하지 않는
    * 연결 확인에 시간 예산을 걸고 지난 요청을 끊는 자리다.
    */
@@ -407,6 +412,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
     get deleted() { return own?.deleted ?? registry.text('deleted') },
     get sessionExpired() { return own?.sessionExpired ?? registry.text('sessionExpired') },
     get requestFailed() { return own?.requestFailed ?? registry.text('requestFailed') },
+    get networkError() { return own?.networkError ?? registry.text('networkError') },
     httpText: (status: number): string | undefined =>
       own?.http?.[status] ?? registryText(`http${status}` as EnterpriseMessageKey),
   }
@@ -430,6 +436,16 @@ export function createODataService(config: ODataServiceConfig): ODataService {
 
   // baseUrl 은 우리가 URL 조립 시 직접 붙이므로 client 에는 넘기지 않는다(이중 prefix 방지).
   const client = new HttpClient({})
+  // `fetchRaw` 는 정책을 태우지 않으므로 전송의 실패도 그대로 던지는 client 를 따로 쓴다.
+  const rawClient = new HttpClient({})
+
+  /** 응답을 (다) 받지 못한 실패 — 런타임마다 다른 영어 원문(`Failed to fetch` 등) 대신 로캘 문구를 싣는다. */
+  const noAnswer = (cause: unknown) => new ApiError(messages.networkError, 0, { cause })
+
+  // 전송의 실패만 여기를 지난다 — 잘못된 머리글 · 직렬화할 수 없는 본문의 `TypeError`(호출 오류)는 바꾸지 않는다.
+  client.interceptors.response.use(undefined, (error) => {
+    throw error instanceof CanceledError ? error : noAnswer(error)
+  })
 
   /** 호출 옵션 → 전송 옵션. 더할 것이 없으면 `undefined` — 옵션을 생략한 호출의 요청은 종전과 같다. */
   function transport(opts?: ODataRequestOptions): RequestOptions | undefined {
@@ -445,18 +461,19 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   /**
+   * 요청 하나(보내기 + 본문 읽기)를 돌린다. 본문을 받다 끊기면 연결 실패와 같은 `ApiError`(`status` 0)다.
+   *
    * 취소된 호출은 **`signal.reason` 을 그대로** 던진다 — 전송 계층의 `CanceledError` 나 본문 읽기
    * 실패로 바꾸지 않는다(`fetch` 에 `signal` 을 준 것과 같은 결과). 이미 취소된 신호면 보내지 않는다.
    */
-  async function cancellable<T>(opts: ODataRequestOptions | undefined, run: () => Promise<T>): Promise<T> {
+  async function exchange<T>(opts: ODataRequestOptions | undefined, run: () => Promise<T>): Promise<T> {
     const signal = opts?.signal
-    if (!signal) return run()
-    signal.throwIfAborted()
+    signal?.throwIfAborted()
     try {
       return await run()
     } catch (e) {
-      if (signal.aborted) throw signal.reason
-      throw e
+      if (signal?.aborted) throw signal.reason
+      throw e instanceof IncompleteResponseError ? noAnswer(e) : e
     }
   }
 
@@ -520,7 +537,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   function getPage<T>(url: string, opts?: ODataRequestOptions): Promise<ODataPage<T>> {
-    return cancellable(opts, () => readPage<T>(url, opts))
+    return exchange(opts, () => readPage<T>(url, opts))
   }
 
   async function readPage<T>(url: string, opts?: ODataRequestOptions): Promise<ODataPage<T>> {
@@ -569,7 +586,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function odataGetById<T>(entity: string, id: string, opts?: ODataRequestOptions): Promise<T> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.get(`${odataUrl(entity)}(${id})`, transport(opts))
       await throwIfError(res, opts)
       const entityJson = await res.json<T>()
@@ -583,7 +600,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function odataCount(entity: string, filter?: Record<string, unknown>, opts?: ODataRequestOptions): Promise<number> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const qs = buildQuery({ filter, top: 0, count: true })
       const res = await client.get(`${odataUrl(entity)}${qs}`, transport(opts))
       await throwIfError(res, opts)
@@ -622,7 +639,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function odataPostQuiet<T>(entity: string, body: Partial<T>, opts?: ODataRequestOptions): Promise<T> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.post(odataUrl(entity), normalizeBody(body), transport(opts))
       await throwIfError(res, opts)
       const result = await res.json<T>()
@@ -640,7 +657,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function odataPatchQuiet<T>(entity: string, id: string, body: Partial<T>, opts?: ODataRequestOptions): Promise<void> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.patch(`${odataUrl(entity)}(${id})`, normalizeBody(body), transport(opts))
       await throwIfError(res, opts)
       mutated({ method: 'PATCH', source: 'odata', target: entity, id })
@@ -655,7 +672,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function odataDeleteQuiet(entity: string, id: string, opts?: ODataRequestOptions): Promise<void> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.delete(`${odataUrl(entity)}(${id})`, transport(opts))
       await throwIfError(res, opts)
       mutated({ method: 'DELETE', source: 'odata', target: entity, id })
@@ -673,7 +690,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
     // 쿼리스트링이 붙은 path 지원(`endpoint?x=1`).
     const [p, ...q] = path.split('?')
     const url = q.length ? `${apiUrl(p)}?${q.join('?')}` : apiUrl(p)
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.get(url, transport(opts))
       await throwIfError(res, opts)
       return parseJsonBody<T>(res)
@@ -681,7 +698,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function apiPostQuiet<T>(path: string, body?: unknown, opts?: ODataRequestOptions): Promise<T> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.post(apiUrl(path), body ?? {}, transport(opts))
       await throwIfError(res, opts)
       const result = await parseJsonBody<T>(res)
@@ -695,7 +712,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function apiPutQuiet<T>(path: string, body?: unknown, opts?: ODataRequestOptions): Promise<T> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.put(apiUrl(path), body ?? {}, transport(opts))
       await throwIfError(res, opts)
       const result = await parseJsonBody<T>(res)
@@ -709,7 +726,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function apiPatchQuiet<T>(path: string, body?: unknown, opts?: ODataRequestOptions): Promise<T> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.patch(apiUrl(path), body ?? {}, transport(opts))
       await throwIfError(res, opts)
       const result = await parseJsonBody<T>(res)
@@ -723,7 +740,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function apiDeleteQuiet<T = void>(path: string, opts?: ODataRequestOptions): Promise<T> {
-    return cancellable(opts, async () => {
+    return exchange(opts, async () => {
       const res = await client.delete(apiUrl(path), transport(opts))
       await throwIfError(res, opts)
       const result = await parseJsonBody<T>(res)
@@ -737,7 +754,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   async function fetchRaw(url: string, opts?: Pick<ODataRequestOptions, 'signal' | 'headers'>): Promise<HttpResponse> {
-    return cancellable(opts, () => client.get(url, transport(opts)))
+    return exchange(opts, () => rawClient.get(url, transport(opts)))
   }
 
   return {

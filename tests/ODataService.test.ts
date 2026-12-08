@@ -650,13 +650,13 @@ describe('ApiError.notified — 알렸다는 사실이 에러와 함께 간다',
     expect(((await rejection(svc.apiPost('orders/1/approve', {}))) as ApiError).notified).toBe(false)
   })
 
-  it('ApiError 가 아닌 실패(네트워크)도 알렸다면 wasNotified 가 true 다', async () => {
+  it('ApiError 가 아닌 실패(읽을 수 없는 본문)도 알렸다면 wasNotified 가 true 다', async () => {
     const error = vi.fn()
     const svc = createODataService({ baseUrl: BASE, notify: { error } })
-    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Failed to fetch')))
+    enqueue(new Response('<html>', { status: 200 }))
     const e = await rejection(svc.apiPost('orders/1/approve', {}))
     expect(e).not.toBeInstanceOf(ApiError)
-    expect(error).toHaveBeenCalledWith('Failed to fetch')
+    expect(error).toHaveBeenCalledTimes(1)
     expect(wasNotified(e)).toBe(true)
   })
 

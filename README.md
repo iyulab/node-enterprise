@@ -263,7 +263,7 @@ await svc.apiPost('auth/login', creds, { onUnauthorized: false })
 #### `fetchRaw` — 「raw」 는 정책을 태우지 않는다는 뜻이다
 
 응답을 **그대로** 돌려준다. **비-2xx 에도 던지지 않고 `onUnauthorized` 도 부르지 않는다** —
-상태 판단은 호출부의 몫이다. 상태에 따라 예외·토스트·세션 처리를 원하면 `apiGet` 을 쓴다.
+상태 판단은 호출부의 몫이다. 응답이 없던 실패도 전송이 던진 `TypeError` 그대로다. 상태에 따라 예외·토스트·세션 처리를 원하면 `apiGet` 을 쓴다.
 
 > ⚠**0.15.0 이전에는 이 문장이 선언에 적혀 있으면서 실제로는 비-2xx 에 던졌다.** 선언이 옳고
 > 구현이 틀렸던 자리라 구현을 고쳤다. `fetchRaw` 의 throw 에 기대고 있었다면 호출부에서
@@ -273,7 +273,7 @@ await svc.apiPost('auth/login', creds, { onUnauthorized: false })
 
 #### 실패 응답 — `ApiError`
 
-모든 메서드는 실패 시 `ApiError`(`Error` 상속)를 던진다. `status` 로 상태별 분기하고,
+`fetchRaw` 를 뺀 모든 메서드는 거절과 연결 실패에 `ApiError`(`Error` 상속)를 던진다(취소는 `signal.reason` 그대로). `status` 로 상태별 분기하고,
 서버가 OData v4 오류 봉투에 필드별 검증 상세(`error.details`)를 실어 보내면 `details` 로
 읽어 폼의 필드별 오류 표시에 바로 연결할 수 있다.
 
@@ -299,11 +299,11 @@ try {
 | 필드 | 설명 |
 |------|------|
 | `message` | 사용자 대면 메시지 (`formatError` → 서버 raw → status 폴백 순으로 결정) |
-| `status` | HTTP status |
+| `status` | HTTP status. 응답을 받지 못했으면(네트워크 · 오프라인 · 응답 도중 끊김) `0` — `message` 는 `messages.networkError` |
 | `code` | 서버가 정한 거절 코드 — OData `error.code`(봉투가 없으면 최상위 `code` → `Code`). 같은 상태 안의 실패를 가른다(예: 403 중 «비밀번호 변경 필요»). 없거나 빈 문자열이면 `undefined` |
 | `details` | `error.details` 항목 배열 — 규격상 `code`/`message` 는 필수, `target`(속성 이름)은 선택. 상세가 없거나 규격 형태가 아니면 `undefined` |
 | `body` | 실패 응답의 본문 — JSON 이면 파싱한 값, 아니면 텍스트, 비었으면 `undefined`. 거절이 싣는 «충돌의 현재 상태»(409 의 새 판정, 412 의 현재 표현)를 같은 요청을 다시 보내지 않고 읽는다. 모양은 서버 계약이라 `unknown` — 호출부가 좁힌다. `formatError` 가 받는 `body` 와 같은 값. 표준 `cause` 처럼 열거되지 않는다(직렬화·로그에 실리지 않음) |
-| `cause` | 표준 `Error.cause` — 응답 없이 실패했을 때(인증 클라이언트의 네트워크 오류, `status` 0) 전송이 던진 예외. 진단용 |
+| `cause` | 표준 `Error.cause` — 응답 없이 실패했을 때(`status` 0) 전송이 던진 예외. 진단용 |
 | `notified` | 서비스가 이 실패를 `notify.error` 로 **이미 사용자에게 알렸는가**(읽기 전용). 쓰기 실패를 알렸으면 `true`, 읽기·`*Quiet`·401 이나 `notify.error` 미설정이면 `false` |
 
 #### 경계에서 «알리지 않은 것만» 알리기 — `notified` · `wasNotified`
@@ -322,7 +322,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 })
 ```
 
-`wasNotified(err)` 는 `ApiError` 가 아닌 실패(네트워크 오류 등)에도 같은 답을 준다 — 쓰기 경로에서 알렸다면
+`wasNotified(err)` 는 `ApiError` 가 아닌 실패(읽을 수 없는 본문 등)에도 같은 답을 준다 — 쓰기 경로에서 알렸다면
 `true`. 표식은 서비스만 세울 수 있다(에러 객체의 필드가 아니다).
 
 #### OData v4 적합성 (conformance)

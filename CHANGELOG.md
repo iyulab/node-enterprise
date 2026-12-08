@@ -1,5 +1,19 @@
 # Changelog
 
+## [Unreleased]
+
+### Changed
+
+- **`createODataService` throws an `ApiError` when no response arrives**, with `status` `0`, a message in the app's language
+  and the transport's exception as `cause`, as the auth client already does. Before, the browser's own `TypeError` came
+  through and `notify.error` and `err.message` said `Failed to fetch`. The same holds when the connection closes while the
+  body is read. Code that looked for `err instanceof TypeError` now checks `err instanceof ApiError && err.status === 0`.
+  A cancelled call still rejects with `signal.reason`, and `fetchRaw` still rejects with the `TypeError`.
+
+### Added
+
+- `messages.networkError` of `createODataService`, and the locale key `networkError` (English and Korean built in).
+
 ## [0.41.0] - 2026-12-08
 
 ### Added

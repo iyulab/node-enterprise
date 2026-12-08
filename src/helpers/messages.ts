@@ -28,7 +28,7 @@ export type EnterpriseMessageKey =
   | 'urgencyOverdue' | 'urgencyCritical' | 'urgencyUrgent' | 'urgencySoon' | 'urgencyNormal'
   | 'daysOverdue' | 'daysToday' | 'daysRemaining'
   // 데이터 서비스(`createODataService`) — 설정 `messages` 가 주지 않은 문구
-  | 'saved' | 'updated' | 'deleted' | 'sessionExpired' | 'requestFailed'
+  | 'saved' | 'updated' | 'deleted' | 'sessionExpired' | 'requestFailed' | 'networkError'
   | 'http400' | 'http403' | 'http404' | 'http409' | 'http412' | 'http500'
   // 인증 클라이언트(`createAuthClient`) — 설정 `messages` 가 주지 않은 문구
   | 'authInvalidCredentials' | 'authLoginFailed' | 'authSessionCheckFailed' | 'authLogoutFailed'
@@ -60,6 +60,7 @@ messages.register('en', {
   deleted: 'Deleted',
   sessionExpired: 'Your session has expired. Please sign in again.',
   requestFailed: 'Request failed',
+  networkError: 'Could not reach the server. Check your connection.',
   http400: 'Bad request',
   http403: 'Forbidden',
   http404: 'Not found',
@@ -99,6 +100,7 @@ messages.register('ko', {
   deleted: '삭제했습니다',
   sessionExpired: '세션이 만료되었습니다. 다시 로그인하세요.',
   requestFailed: '요청이 실패했습니다.',
+  networkError: '서버에 연결하지 못했습니다. 네트워크 연결을 확인하세요.',
   http400: '요청이 올바르지 않습니다.',
   http403: '권한이 없습니다.',
   http404: '찾을 수 없습니다.',

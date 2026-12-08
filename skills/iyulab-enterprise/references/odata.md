@@ -30,7 +30,7 @@ export const svc = createODataService({
 | `formatError` | `(info) => string \| undefined` | — | Custom error message; return `undefined` to fall through |
 
 `messages` keys: `saved`, `updated`, `deleted` (success toasts), `sessionExpired` (401
-error message), `requestFailed` (fallback), `http` (status → message map; defaults for
+error message), `requestFailed` (fallback), `networkError` (no response), `http` (status → message map; defaults for
 400, 403, 404, 409, 412, 500; your entries are merged in). Keys you leave out come from the package's
 `messages` locale namespace (English and Korean built in), read when the message is used — so `Locale.set()`
 after creating the service still applies.
@@ -45,6 +45,10 @@ category code (`Forbidden`) with a specific sentence is the expected shape. With
 as framework boilerplate and skipped for `messages.http[status]`; a domain code's message (`KeyNotFound`) is still
 shown. Choose it when the server sends its framework's default English envelope for failures. `formatError` always
 receives the sentence as `rawMessage`.
+
+When no response arrives (offline, connection refused, or the connection closes while the body is read), every method except
+`fetchRaw` throws an `ApiError` with `status` `0`, the message `messages.networkError`, and the transport's exception as
+`cause`. `formatError` is not called. A write that failed this way may still have reached the server.
 
 ## URLs
 
@@ -270,8 +274,8 @@ try {
 `setCustomValidity(message)` on it, and calls `validate()` on components controls so the error shows.
 Editing that field (`input` / `change`) removes the server message; calling it again removes the earlier
 ones first, as does `clearFieldErrors(root)`. Several details for one target are joined. `message` maps a
-detail to the text shown — e.g. localize `Unconvertible` by `detail.code`. Anything that is not an
-`ApiError` (a network failure) gives an empty result.
+detail to the text shown — e.g. localize `Unconvertible` by `detail.code`. An error
+without details (a network failure) gives an empty result.
 
 ## `notified` / `wasNotified` — avoid double toasts at the boundary
 
@@ -288,7 +292,7 @@ window.addEventListener('unhandledrejection', (ev) => {
 })
 ```
 
-- `wasNotified(err)` also works for non-`ApiError` failures (e.g. a network error on a write).
+- `wasNotified(err)` also works for non-`ApiError` failures (e.g. an unreadable body after a write).
 - `notified` is `false` for reads, `*Quiet` calls, 401s, and services without `notify.error`.
 - Only the service can set the mark; it is not a writable field on the error.
 
