@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import '@iyulab/components/dist/components/chip/UChip.js';
+import '@iyulab/components/chip';
 import '../../src/list-page';
 import type { UListPage } from '../../src/list/UListPage';
 

@@ -143,7 +143,7 @@ const label = UrgencyHelper.formatDaysRemaining(days)
 ### Currency — use `@iyulab/components`
 
 `CurrencyHelper` was removed in 0.29.0. Use `formatCurrency(value, currency)` and `formatNumber`
-from `@iyulab/components` (`@iyulab/components/dist/utilities/format.js`); they do not map
+from `@iyulab/components` (`@iyulab/components/utilities/format`); they do not map
 `null`/`undefined` to `—` — check for a missing value first and use `EMPTY_VALUE_DISPLAY`.
 To read a typed amount back, strip the currency symbol and use `parseNumber` (locale-aware grouping,
 `null` when the text is not a number).

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { Locale } from '@iyulab/components/dist/utilities/Locale.js'
+import { Locale } from '@iyulab/components/utilities/locale'
 import { createODataService, ApiError } from '../src/data/ODataService'
 import { createAuthClient } from '../src/auth/AuthClient'
 import { isStatusCode } from '../src/data/error-envelope'

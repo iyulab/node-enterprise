@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import '@iyulab/components/dist/components/input/UInput.js';
-import '@iyulab/components/dist/components/button/UButton.js';
-import '@iyulab/components/dist/components/checkbox/UCheckbox.js';
-import '@iyulab/components/dist/components/switch/USwitch.js';
-import '@iyulab/components/dist/components/select/USelect.js';
+import '@iyulab/components/input';
+import '@iyulab/components/button';
+import '@iyulab/components/checkbox';
+import '@iyulab/components/switch';
+import '@iyulab/components/select';
 import '../../src/list-page';
 import type { UListPage } from '../../src/list/UListPage';
 

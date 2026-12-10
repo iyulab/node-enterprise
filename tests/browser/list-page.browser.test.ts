@@ -1,10 +1,10 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import '@iyulab/components/dist/components/pagination/UPagination.js';
-import '@iyulab/components/dist/components/input/UInput.js';
-import '@iyulab/components/dist/components/select/USelect.js';
-import '@iyulab/components/dist/components/option/UOption.js';
-import type { UPagination } from '@iyulab/components/dist/components/pagination/UPagination.js';
+import '@iyulab/components/pagination';
+import '@iyulab/components/input';
+import '@iyulab/components/select';
+import '@iyulab/components/option';
+import type { UPagination } from '@iyulab/components/pagination';
 import '../../src/list-page';
 import { createQuerySource, type ViewQuery, type ViewQueryResult } from '../../src/list-page';
 import type { UListPage } from '../../src/list/UListPage';

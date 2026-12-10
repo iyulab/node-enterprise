@@ -1,11 +1,11 @@
 import { html, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import { UElement } from '@iyulab/components/dist/components/UElement.js';
+import { UElement } from '@iyulab/components/base';
 import { bindSource, type ViewSource } from './bindSource.js';
 import { writable } from './viewProperty.js';
 import { styles } from './UListPage.styles.js';
-import { enumeratedValues } from "@iyulab/components/dist/utilities/enumerated.js";
-import { setCustomState } from "@iyulab/components/dist/utilities/customState.js";
+import { enumeratedValues } from "@iyulab/components/utilities/enumerated";
+import { setCustomState } from "@iyulab/components/utilities/custom-state";
 
 /** 목록이 지금 보이는 상태 — 호스트의 `status` 속성으로 반영된다. */
 export type ListPageStatus = 'loading' | 'error' | 'empty' | 'ready';

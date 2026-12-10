@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { userEvent } from 'vitest/browser';
-import '@iyulab/components/dist/components/input/UInput.js';
-import '@iyulab/components/dist/components/field/UField.js';
+import '@iyulab/components/input';
+import '@iyulab/components/field';
 import { ApiError, applyFieldErrors, clearFieldErrors } from '../../src';
 
 /**
