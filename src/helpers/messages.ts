@@ -27,6 +27,8 @@ export type EnterpriseMessageKey =
   | 'progressPastMid' | 'progressAlmost' | 'progressDone'
   | 'urgencyOverdue' | 'urgencyCritical' | 'urgencyUrgent' | 'urgencySoon' | 'urgencyNormal'
   | 'daysOverdue' | 'daysToday' | 'daysRemaining'
+  // 목록 골격(`u-list-page`) — 걸린 기준 줄
+  | 'clearCriteria'
   // 데이터 서비스(`createODataService`) — 설정 `messages` 가 주지 않은 문구
   | 'saved' | 'updated' | 'deleted' | 'sessionExpired' | 'requestFailed' | 'networkError'
   | 'http400' | 'http403' | 'http404' | 'http409' | 'http412' | 'http500'
@@ -54,6 +56,8 @@ messages.register('en', {
   daysOverdue: '{days} days overdue',
   daysToday: 'Today',
   daysRemaining: '{days} days left',
+
+  clearCriteria: 'Clear all',
 
   saved: 'Saved',
   updated: 'Updated',
@@ -94,6 +98,8 @@ messages.register('ko', {
   daysOverdue: '{days}일 지연',
   daysToday: '오늘',
   daysRemaining: '{days}일',
+
+  clearCriteria: '모두 지우기',
 
   saved: '저장했습니다',
   updated: '수정했습니다',

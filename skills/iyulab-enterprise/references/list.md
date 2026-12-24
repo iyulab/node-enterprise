@@ -66,10 +66,53 @@ orders.refresh(); // after a save: the same conditions again
 - `extra` carries what comes with the rows (counts per status, totals) to `getState().extra`.
 - What the function throws is `getState().error`, as it is.
 - Requests go out only while something listens (a bound element, or your own `subscribe`), and calls in the same tick are
-  one request. A condition of the screen's own (a status tab your function reads) is `setPage(0)` and `refresh()`.
-- Options, read once: `pageSize` (20), `initialPage`, `initialSort`, `initialSearch`, `initialFilters`.
+  one request. Conditions of the screen's own (a status tab, a category) are
+  [named criteria](#named-criteria-createcriteria); for a value kept elsewhere, call `setPage(0)` and `refresh()`.
+- Options, read once: `pageSize` (20), `initialPage`, `initialSort`, `initialSearch`, `initialFilters`, and `criteria` (below).
 - React: keep one source per screen — `const [orders] = useState(() => createQuerySource(load))` — and read it with
   `useSyncExternalStore(orders.subscribe, orders.getState)`.
+
+## Named criteria: `createCriteria`
+
+```ts
+import { createCriteria, bindCriteriaToLocation } from '@iyulab/enterprise'; // also from '@iyulab/enterprise/list-page'
+```
+
+Status tabs, category bars, the chips of what is applied, the address and «without this one, 12 orders» all read and write
+the same set of conditions. `createCriteria` holds that set by name:
+
+```ts
+const criteria = createCriteria<Order>()({
+  status: { initial: 'open', label: (v) => `Status: ${v}`, test: (o, v) => o.status === v },
+  category: { many: true, label: (_v, all) => `Category: ${all.join(' or ')}`, test: (o, _v, all) => all.includes(o.category) },
+});
+bindCriteriaToLocation(criteria);
+
+const orders = createQuerySource<Order>(async ({ page, criteria, signal }) => { /* criteria.status, criteria.category */ }, { criteria });
+listPage.source = orders;
+listPage.criteria = criteria; // the chips of what is applied
+
+criteria.set('status', 'closed');       // a tab
+criteria.toggle('category', 'Repair');  // a bar
+```
+
+| Call | Does |
+|---|---|
+| `set(name, value)` · `assign({ … })` · `toggle(name, value)` · `clear(name?)` | change it — an empty value clears the criterion; `assign` changes several with one notice |
+| `get(name)` · `getAll(name)` · `values` · `active` · `label(name)` | read it — `values` holds only what is applied and is a new object only after a change |
+| `subscribe(listener)` | hear every change; returns the function that stops |
+| `filter(rows)` · `passes(row)` | for a list whose rows are all in the browser: the rows that meet every criterion with a `test` |
+| `filter(rows, 'category')` | the same with one criterion left out — take the counts of the category bars over this, so choosing one does not empty the others |
+| `relax(rows)` | for an empty result: which single criterion to clear, and how many rows that gives (`{ name, label, count }`) |
+
+- A value is a string, or several with `many: true`. Write a pair as one string (`2026-01-01/2026-02-01`).
+- With a query source the criteria go to your function and a change goes back to the first page. Counts per value then come
+  from the server (`extra`); `filter` and `relax` need the rows.
+- `bindCriteriaToLocation(criteria, { params, history })` keeps them in the query string, so a reload, a shared link and
+  Back open the same list. What the address says wins at the start. Several values repeat the name (`?category=A&category=B`),
+  and an initial value the reader has cleared is written empty (`?status=`). `params` renames a criterion or leaves it out
+  (`null`); `history: 'push'` makes each change a step for Back (default `replace`). It returns the function that stops it —
+  call it when the screen goes away.
 
 ## The list skeleton: `u-list-page`
 
@@ -110,7 +153,7 @@ page.source = createODataSource<Order>('/api/orders', { pageSize: 20 });
 | Empty and error | `slot="error"` replaces the view and the pager while the source has an error; `slot="empty"` while the result is empty. Leave a slot out and the view shows its own message (both tables draw one) |
 | Status | the `status` attribute is `loading` (first load, no rows yet), `error`, `empty` or `ready` — for CSS and tests |
 | Selected | `:state(selected)` is set while the visible view reports a selection (`selection-change` with a non-empty `selectedIds`) — style the card toolbar as a bulk-action bar with `u-list-page:state(selected)::part(toolbar)`. A hidden view's selection does not count; the skeleton only reads the selection, it does not bind it. Engines without `:state()` ignore the rule |
-| Applied conditions | `slot="applied"` holds the conditions in force — `u-chip removable` per condition — in a wrapping row under the filters, more tightly spaced than the filters. When the last chip goes the row folds and leaves no gap. Removing the condition when its chip is removed is the screen's job (listen to the chip's `remove`) |
+| Applied conditions | `slot="applied"` holds the conditions in force — `u-chip removable` per condition — in a wrapping row under the filters, more tightly spaced than the filters. When the last chip goes the row folds and leaves no gap. Removing the condition when its chip is removed is the screen's job (listen to the chip's `remove`). With `criteria` set and the slot empty, the skeleton draws the row itself: a removable chip per [criterion](#named-criteria-createcriteria) in force, and «Clear all» from two on |
 | One surface | `appearance="card"` puts the toolbar, the view (or the loading / empty / error panel) and the pager on one surface: one border, lines between the regions instead of gaps, the pager padded. The toolbar runs edge to edge — an action row (`u-action-bar`) or a toolbar pattern brings its own padding and its selected tint. A view that draws its own frame (`flex-table`, `u-rich-table`) loses it inside the surface. The header, filters and applied conditions stay outside. Default `plain` |
 | Spacing | `--list-page-gap` (default `var(--u-space-md)`) — between the regions, and between the elements of the `filters` region, which sit in a row that wraps when narrow, aligned at the bottom so a labelled field and an unlabelled button share a line. `toolbar` gives its element the full width — an action row (`u-action-bar`) goes there. Regions with nothing in them take no space. Parts: `region` plus `header`, `filters`, `applied`, `toolbar`, `view`, `pager`, `status`, and `surface` (the box around toolbar · view · status · pager — it is a box only with `appearance="card"`) |
 

@@ -1,5 +1,17 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`createCriteria`: the named conditions of a list in one place** (status, category, period), for the tabs, bars, chips and
+  counts that all read and write them. `filter(rows, 'category')` leaves one criterion out, for counts that stay put while
+  choosing, and `relax(rows)` says which single criterion to clear when nothing is left.
+- **`bindCriteriaToLocation`** keeps the criteria in the query string, so a reload, a shared link and Back open the same list.
+- `createQuerySource` takes `criteria`: the query function receives them, and a change reads again from the first page.
+- `u-list-page` has a `criteria` property. With the `applied` slot empty it shows a removable chip for each criterion in force
+  and «Clear all» from two on (English and Korean built in).
+
 ## [0.43.0] - 2026-12-16
 
 ### Changed — breaking

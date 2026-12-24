@@ -1,3 +1,4 @@
+import type { CriterionValue } from './criteria.js';
 import type { ViewFilters, ViewSortCriterion, ViewSource, ViewSourceState } from './bindSource.js';
 
 /** 조회 함수가 받는 조건 — 지금 화면이 보여 달라는 한 쪽. */
@@ -8,6 +9,8 @@ export interface ViewQuery {
   sortCriteria: ViewSortCriterion[];
   search: string;
   filters: ViewFilters;
+  /** 걸린 기준 — `criteria` 설정을 준 소스에서만 차고, 아니면 빈 객체다. */
+  criteria: Readonly<Partial<Record<string, CriterionValue>>>;
   /** 조건이 바뀌었거나 화면이 떠나 이 요청이 쓸모없어지면 끊긴다 — `fetch` 에 그대로 넘긴다. */
   signal: AbortSignal;
 }
@@ -29,6 +32,11 @@ export interface QuerySourceOptions {
   initialSort?: ViewSortCriterion[];
   initialSearch?: string;
   initialFilters?: ViewFilters;
+  /** 이름 있는 기준(`createCriteria`) — 바뀌면 첫 쪽부터 다시 읽고, 조회 함수가 `criteria` 로 받는다. */
+  criteria?: {
+    readonly values: Readonly<Partial<Record<string, CriterionValue>>>;
+    subscribe(listener: () => void): () => void;
+  };
 }
 
 /** 조회 소스의 상태 — 바뀔 때마다 새 객체다. */
@@ -82,6 +90,18 @@ export function createQuerySource<T = Record<string, unknown>, X = unknown>(
   let scheduled = false;
   /** 마지막으로 요청한 조건 — 같으면 다시 내지 않는다(`refresh` 와 마지막 해지가 지운다). */
   let lastRequest: string | null = null;
+  const { criteria } = options;
+  /** 마지막으로 본 기준 — `values` 는 바뀔 때만 새 객체다. */
+  let seenCriteria = criteria?.values;
+  let unwatchCriteria: (() => void) | undefined;
+
+  /** 기준이 바뀌었으면 첫 쪽부터 — 아무도 듣지 않는 동안 바뀐 것은 다시 들을 때 안다. */
+  function readCriteria() {
+    if (criteria?.values === seenCriteria) return;
+    seenCriteria = criteria?.values;
+    set({ page: 0 });
+    schedule();
+  }
 
   function set(patch: Partial<QuerySourceState<T, X>>) {
     const keys = Object.keys(patch) as (keyof QuerySourceState<T, X>)[];
@@ -97,10 +117,11 @@ export function createQuerySource<T = Record<string, unknown>, X = unknown>(
       scheduled = false;
       if (listeners.size === 0) return;
       const { page, pageSize, sortCriteria, search, filters } = state;
-      const request = JSON.stringify([page, pageSize, sortCriteria, search, filters]);
+      const applied = criteria?.values ?? {};
+      const request = JSON.stringify([page, pageSize, sortCriteria, search, filters, applied]);
       if (request === lastRequest) return;
       lastRequest = request;
-      void run({ page, pageSize, sortCriteria, search, filters });
+      void run({ page, pageSize, sortCriteria, search, filters, criteria: applied });
     });
   }
 
@@ -137,9 +158,14 @@ export function createQuerySource<T = Record<string, unknown>, X = unknown>(
     getState: () => state,
     subscribe(listener) {
       listeners.add(listener);
-      if (listeners.size === 1) schedule();
+      if (listeners.size === 1) {
+        unwatchCriteria = criteria?.subscribe(readCriteria);
+        readCriteria();
+        schedule();
+      }
       return () => {
         if (!listeners.delete(listener) || listeners.size > 0) return;
+        unwatchCriteria?.();
         controller?.abort();
         controller = null;
         lastRequest = null;

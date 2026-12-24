@@ -1,7 +1,12 @@
-import { html, type PropertyValues } from 'lit';
+import { html, nothing, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
+import { repeat } from 'lit/directives/repeat.js';
+import '@iyulab/components/button';
+import '@iyulab/components/chip';
 import { UElement } from '@iyulab/components/base';
+import { messages } from '../helpers/messages.js';
 import { bindSource, type ViewSource } from './bindSource.js';
+import type { AppliedCriteria } from './criteria.js';
 import { writable } from './viewProperty.js';
 import { styles } from './UListPage.styles.js';
 import { enumeratedValues } from "@iyulab/components/utilities/enumerated";
@@ -41,6 +46,7 @@ type SlotName = typeof SLOTS[number];
  * - **상태**: 호스트 `status` 속성(`loading` · `error` · `empty` · `ready`) — 소비자 CSS 와 시험이 읽는다.
  * - **적용된 조건**: `slot="applied"` 에 지금 걸린 조건(예: `u-chip removable`)을 둔다 — 필터 아래 한 줄로 감기고,
  *   마지막 칩이 빠지면 영역째 접힌다. 칩을 지웠을 때 조건을 푸는 것은 화면의 몫이다(칩의 `remove` 를 듣는다).
+ *   `criteria`(`createCriteria`)를 주고 슬롯을 비워 두면 골격이 이 줄을 그린다 — 기준마다 지울 수 있는 칩, 둘부터는 «모두 지우기».
  * - **카드**: `appearance="card"` 면 툴바 · 뷰(또는 빈·오류) · 페이저가 한 면에 놓인다 — 테두리 하나, 영역 사이 선.
  *   뷰가 자기 테두리를 그리면(`flex-table` · `u-rich-table`) 면 안에서는 그 테두리를 걷는다.
  *
@@ -52,7 +58,7 @@ type SlotName = typeof SLOTS[number];
  *
  * @slot header - 화면 머리(예: `u-page-header` — 그 `actions` 슬롯에 화면 고유 버튼)
  * @slot filters - 화면 고유 검색 조건 — `search {query}` 를 내면 소스 검색어가 된다
- * @slot applied - 지금 걸린 조건(칩) — 비면 영역째 접힌다
+ * @slot applied - 지금 걸린 조건(칩) — 비면 `criteria` 의 칩 줄이 서고, 그것도 없으면 영역째 접힌다
  * @slot toolbar - 뷰 위의 동작 줄
  * @slot view - 뷰 요소(여럿이면 `view-name` 으로 고른다) — 뷰를 감싼 레이아웃도 된다(소스는 그 안의 첫 뷰에)
  * @slot pager - 페이저(예: `u-pagination`) — 소스에 묶인다
@@ -86,6 +92,9 @@ export class UListPage extends UElement {
   /** 목록의 데이터 소스 — `createQuerySource`(조회 함수) · `createODataSource` · `createArraySource`(flex-table)의 모양(`ViewSource`). */
   @property({ attribute: false }) source?: ViewSource;
 
+  /** 이름 있는 기준(`createCriteria`) — `applied` 슬롯이 비어 있으면 걸린 것을 지울 수 있는 칩으로 보인다. */
+  @property({ attribute: false }) criteria?: AppliedCriteria;
+
   /** 보일 뷰의 `view-name`. 없으면 첫 뷰. */
   @property({ type: String, reflect: true }) view?: string;
 
@@ -100,6 +109,7 @@ export class UListPage extends UElement {
 
   private bound = new Map<Element, () => void>();
   private unsubscribe?: () => void;
+  private unwatchCriteria?: () => void;
 
   /** 뷰마다 마지막으로 말한 선택 수 — `selection-change {selectedIds}` 에서. 보이는 뷰의 것만 `:state(selected)` 를 켠다. */
   private selections = new WeakMap<Element, number>();
@@ -122,6 +132,7 @@ export class UListPage extends UElement {
   connectedCallback(): void {
     super.connectedCallback();
     this.attachSource();
+    this.watchCriteria();
     // 자식의 `slot` 변경도 본다 — `subtree` 가 없으면 관찰은 호스트 자신의 속성뿐이다. React 래퍼(@lit/react)는 `slot` 을
     // 요소 속성으로 레이아웃 효과에서 — 삽입 «뒤» 에 — 준다: 연결 순간에 재면 모든 자식이 «슬롯 없음» 이었다(참조 앱 실측 여덟 줄).
     this.childWatch.observe(this, { childList: true, attributes: true, subtree: true, attributeFilter: ['slot'] });
@@ -132,6 +143,7 @@ export class UListPage extends UElement {
   disconnectedCallback(): void {
     this.childWatch.disconnect();
     this.detachSource();
+    this.unwatchCriteria?.();
     super.disconnectedCallback();
   }
 
@@ -159,6 +171,7 @@ export class UListPage extends UElement {
       this.detachSource();
       this.attachSource();
     }
+    if (changed.has('criteria') && this.isConnected) this.watchCriteria();
   }
 
   protected updated(changed: PropertyValues<this>): void {
@@ -175,7 +188,10 @@ export class UListPage extends UElement {
     return html`
       ${region('header')}
       ${region('filters')}
-      ${region('applied')}
+      <div part="region applied" ?hidden=${!this.filled.has('applied') && !this.criteria?.active.length}>
+        <slot name="applied" @slotchange=${this.onSlotChange}></slot>
+        ${this.filled.has('applied') ? nothing : this.renderCriteria()}
+      </div>
       <div part="surface">
         ${region('toolbar')}
         <div part="region view" ?hidden=${panel !== null || !this.filled.has('view')}>
@@ -191,6 +207,43 @@ export class UListPage extends UElement {
         </div>
       </div>
     `;
+  }
+
+  /** 걸린 기준의 칩 줄 — 하나뿐이면 그 칩이 곧 «모두 지우기» 다. */
+  private renderCriteria() {
+    const { criteria } = this;
+    const active = criteria?.active ?? [];
+    if (!criteria || !active.length) return nothing;
+    return html`
+      ${repeat(active, (name) => name, (name) => html`
+        <u-chip removable .value=${name} @remove=${this.onCriterionRemove}>${criteria.label(name)}</u-chip>
+      `)}
+      ${active.length > 1 ? html`
+        <u-button class="clear" size="sm" appearance="plain" @click=${this.onCriteriaClear}>${messages.text('clearCriteria')}</u-button>
+      ` : nothing}
+    `;
+  }
+
+  /** 칩은 막지 않으면 스스로 빠진다 — 그리는 쪽은 우리라, 막고 기준을 푼다. 포커스는 그 자리에 온 칩(없으면 앞 칩)으로. */
+  private onCriterionRemove = async (e: Event) => {
+    e.preventDefault();
+    const chip = e.currentTarget as HTMLElement & { value: string };
+    const chips = () => [...this.renderRoot.querySelectorAll<HTMLElement>('u-chip')];
+    const at = chips().indexOf(chip);
+    const focused = chip.matches(':focus-within');
+    this.criteria?.clear(chip.value);
+    if (!focused) return;
+    await this.updateComplete;
+    const left = chips();
+    (left[at] ?? left[at - 1])?.shadowRoot?.querySelector<HTMLElement>('[part="remove"]')?.focus();
+  };
+
+  private onCriteriaClear = () => this.criteria?.clear();
+
+  private watchCriteria() {
+    this.unwatchCriteria?.();
+    this.unwatchCriteria = this.criteria?.subscribe(() => this.requestUpdate());
+    this.requestUpdate();
   }
 
   /** 뷰 대신 보일 영역 — 그 상태이고 그 슬롯이 채워졌을 때만. */
