@@ -12,6 +12,12 @@
 - `u-list-page` has a `criteria` property. With the `applied` slot empty it shows a removable chip for each criterion in force
   and «Clear all» from two on (English and Korean built in).
 
+### Changed
+
+- **`FormRow` drops a column earlier: `minColumnWidth` is `'17rem'` by default, was `'14rem'`.** On touch, a clearable
+  date-time input in a 14rem cell lost the last character of its value. A two-column row now folds to one column below
+  552px instead of 456px (at a 16px root). `minColumnWidth="14rem"` keeps the old width for a row whose fields are short.
+
 ## [0.43.0] - 2026-12-16
 
 ### Changed — breaking

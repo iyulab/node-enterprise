@@ -2,6 +2,8 @@ import { describe, it, expect, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import type { ReactNode } from 'react';
+import '@iyulab/components/styles/light.css';
+import '@iyulab/components/date-picker';
 import { FormRow, FormSection } from '../../src/react';
 
 /**
@@ -47,15 +49,34 @@ describe('FormRow — 좁은 자리에서 접힌다', () => {
     expect([a.width, b.width]).toEqual([396, 396]);
   });
 
-  it('폰 폭(390px) · 기본 최소 폭(14rem)이면 한 열로', async () => {
+  it('폰 폭(390px) · 기본 최소 폭이면 한 열로', async () => {
     const host = await mount(390, <FormRow>{cell()}{cell()}</FormRow>);
     const [a, b] = cells(host);
     expect(b.top, '둘째 칸이 다음 줄로').toBeGreaterThan(a.top);
     expect([a.width, b.width]).toEqual([390, 390]);
   });
 
+  it('두 열로 선 가장 좁은 칸에서도 지울 수 있는 일시 입력의 값이 다 보인다', async () => {
+    const width = 2 * 17 * rem() + 8;
+    const host = await mount(width, <FormRow>{cell()}{cell()}</FormRow>);
+    const picker = document.createElement('u-date-picker') as HTMLElement & { updateComplete: Promise<unknown> };
+    picker.setAttribute('mode', 'datetime');
+    picker.setAttribute('clearable', '');
+    picker.setAttribute('value', '2026-12-26T00:00');
+    // 손가락 입력의 하한 — 글자 16px · 단추 둘 44px. 글자 자리가 가장 좁은 때다.
+    picker.style.cssText = 'width: 100%; font-size: 16px; --u-target-size: 44px';
+    host.firstElementChild!.firstElementChild!.replaceChildren(picker);
+    await picker.updateComplete;
+    await new Promise((r) => setTimeout(r, 100));
+    const [a, b] = cells(host);
+    expect(a.top, '아직 두 열이다').toBe(b.top);
+    const input = picker.shadowRoot!.querySelector('input')!;
+    expect(input.value).toContain('00:00');
+    expect(input.scrollWidth, `글자 자리 ${input.clientWidth}px`).toBeLessThanOrEqual(input.clientWidth);
+  });
+
   it('columns=3 이 담기지 않으면 담기는 만큼(2열)', async () => {
-    const min = 14 * rem();
+    const min = 17 * rem();
     const width = Math.floor(3 * min + 2 * 8) - 20; // 세 칸은 안 되고 두 칸은 되는 폭
     const host = await mount(width, <FormRow columns={3}>{cell()}{cell()}{cell()}</FormRow>);
     const [a, b, c] = cells(host);

@@ -31,7 +31,7 @@ import type { CSSProperties, ReactNode } from 'react'
  * 형제 패키지의 브라우저 프로젝트를 계측기로 빌린 일회성 탐침으로 쟀다.
  */
 const GAP = 'var(--u-space-sm, 8px)'
-const DEFAULT_MIN_COLUMN_WIDTH = '14rem'
+const DEFAULT_MIN_COLUMN_WIDTH = '17rem'
 
 function columnTracks(columns: number, minColumnWidth: number | string): string {
   const min = typeof minColumnWidth === 'number' ? `${minColumnWidth}px` : minColumnWidth
@@ -54,7 +54,7 @@ export function FormRow({
   columns?: number
   /**
    * 한 칸의 최소 폭 — 컨테이너가 `columns` 칸을 이 폭으로 담지 못하면 열이 줄어든다(끝내 한 열).
-   * 숫자는 px. 기본 `'14rem'` — 날짜·일시 입력이 값을 다 보이는 폭이다. `0` 이면 늘 `columns` 열.
+   * 숫자는 px. 기본 `'17rem'` — 지울 수 있는 일시 입력이 손가락 입력의 큰 단추 둘을 두고도 값을 다 보이는 폭이다. `0` 이면 늘 `columns` 열.
    */
   minColumnWidth?: number | string
   className?: string

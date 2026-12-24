@@ -45,7 +45,7 @@ letter-spacing; for an overline look in Latin-only UIs, set it through `titleSty
 |---|---|---|---|
 | `children` | `ReactNode` | — | Cells |
 | `columns` | `number` | `2` | Most columns per row |
-| `minColumnWidth` | `number \| string` | `'14rem'` | Narrowest a cell may get before the row drops a column (number = px); `0` keeps `columns` always |
+| `minColumnWidth` | `number \| string` | `'17rem'` | Narrowest a cell may get before the row drops a column (number = px); `0` keeps `columns` always |
 | `full` | `boolean` | — | Single full-width cell; takes precedence over `columns` |
 | `className` | `string` | — | Added to the row |
 | `style` | `CSSProperties` | — | Merged after the defaults |
