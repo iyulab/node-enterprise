@@ -48,6 +48,18 @@ export interface ViewSource<T = unknown> {
   setSearch(term: string): void;
   /** 필터를 받는 소스만 — 없으면 뷰의 `filter-change` 를 소스로 보내지 않는다. */
   setFilters?(filters: ViewFilters): void;
+  /** 지금 조건의 결과 전체를 읽는 소스만 — 내보내기에 쓴다. */
+  fetchAll?(options?: ViewFetchAllOptions): Promise<T[]>;
+}
+
+/** `fetchAll` 의 설정 — flex-table 두 소스의 것과 같은 이름이다. */
+export interface ViewFetchAllOptions {
+  /** 읽을 행의 상한. 기본 100000. 넘으면 잘라서 주지 않고 `RowLimitError` 로 거절한다. */
+  maxRows?: number;
+  /** 취소 — 끊으면 그 까닭(`AbortError`)으로 거절한다. */
+  signal?: AbortSignal;
+  /** 한 쪽을 받을 때마다 — 받은 행 수와 전체. */
+  onProgress?: (loaded: number, total: number | undefined) => void;
 }
 
 /**

@@ -29,6 +29,8 @@ export type EnterpriseMessageKey =
   | 'daysOverdue' | 'daysToday' | 'daysRemaining'
   // 목록 골격(`u-list-page`) — 걸린 기준 줄
   | 'clearCriteria'
+  // 조회 소스(`createQuerySource`)의 «전부 읽기»
+  | 'tooManyRows' | 'incompleteRows'
   // 데이터 서비스(`createODataService`) — 설정 `messages` 가 주지 않은 문구
   | 'saved' | 'updated' | 'deleted' | 'sessionExpired' | 'requestFailed' | 'networkError'
   | 'http400' | 'http403' | 'http404' | 'http409' | 'http412' | 'http500'
@@ -58,6 +60,9 @@ messages.register('en', {
   daysRemaining: '{days} days left',
 
   clearCriteria: 'Clear all',
+
+  tooManyRows: 'More than {maxRows} rows match. Narrow the search or the filters first.',
+  incompleteRows: 'Only {loaded} of {total} rows could be read. Try again.',
 
   saved: 'Saved',
   updated: 'Updated',
@@ -100,6 +105,9 @@ messages.register('ko', {
   daysRemaining: '{days}일',
 
   clearCriteria: '모두 지우기',
+
+  tooManyRows: '조건에 맞는 행이 {maxRows}개를 넘습니다. 검색이나 필터로 먼저 좁혀 주세요.',
+  incompleteRows: '{total}개 가운데 {loaded}개만 읽었습니다. 다시 시도해 주세요.',
 
   saved: '저장했습니다',
   updated: '수정했습니다',

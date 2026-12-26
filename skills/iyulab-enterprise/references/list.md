@@ -68,6 +68,11 @@ orders.refresh(); // after a save: the same conditions again
 - Requests go out only while something listens (a bound element, or your own `subscribe`), and calls in the same tick are
   one request. Conditions of the screen's own (a status tab, a category) are
   [named criteria](#named-criteria-createcriteria); for a value kept elsewhere, call `setPage(0)` and `refresh()`.
+- **Export all**: `await orders.fetchAll({ maxRows, signal, onProgress, pageSize })` reads every row of the current search,
+  sort, filters and criteria, page by page, without touching what the list shows. It asks for the page size of the list, at
+  least 100, and goes on with smaller pages if the server gives fewer. More rows than `maxRows` (100,000) rejects with
+  `RowLimitError` (`total`, `maxRows`, a `message` to show); nothing is cut silently. Hand the rows to the table:
+  `table.exportToFile('xlsx', 'orders.xlsx', { rows })`.
 - Options, read once: `pageSize` (20), `initialPage`, `initialSort`, `initialSearch`, `initialFilters`, and `criteria` (below).
 - React: keep one source per screen — `const [orders] = useState(() => createQuerySource(load))` — and read it with
   `useSyncExternalStore(orders.subscribe, orders.getState)`.

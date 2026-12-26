@@ -9,6 +9,10 @@
   choosing, and `relax(rows)` says which single criterion to clear when nothing is left.
 - **`bindCriteriaToLocation`** keeps the criteria in the query string, so a reload, a shared link and Back open the same list.
 - `createQuerySource` takes `criteria`: the query function receives them, and a change reads again from the first page.
+- **`createQuerySource(...).fetchAll()` reads every row the list shows**, page by page under the current search, sort, filters
+  and criteria, for an export. It takes `maxRows` (100,000), `signal`, `onProgress` and `pageSize`. More rows than the limit
+  is a `RowLimitError`, and a result shorter than its count is an error: nothing is cut silently. `ViewSource` names the
+  method as optional, so a screen can offer «Export all» for any source that has it.
 - `u-list-page` has a `criteria` property. With the `applied` slot empty it shows a removable chip for each criterion in force
   and «Clear all» from two on (English and Korean built in).
 

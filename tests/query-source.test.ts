@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { createQuerySource, type ViewQuery, type ViewQueryResult } from '../src/list/querySource';
+import { createQuerySource, RowLimitError, type ViewQuery, type ViewQueryResult } from '../src/list/querySource';
 
 /** A list source from one query function: paging, sorting, search and filters in, one page of rows out. */
 type Row = { id: number };
@@ -181,5 +181,74 @@ describe('createQuerySource', () => {
     await tick();
     expect(source.getState()).toBe(before);
     expect(listener).not.toHaveBeenCalled();
+  });
+});
+
+/** Everything the list shows, read page by page: the way to export a list that is not OData. */
+describe('createQuerySource fetchAll', () => {
+  const all = rows(...Array.from({ length: 250 }, (_, i) => i));
+  /** A server that gives at most `cap` rows a page. */
+  function server(cap = Infinity, total = all.length) {
+    const queries: ViewQuery[] = [];
+    const source = createQuerySource<Row>(async (query) => {
+      queries.push(query);
+      const size = Math.min(cap, query.pageSize);
+      return { data: all.slice(query.page * size, (query.page + 1) * size), totalCount: total };
+    }, { pageSize: 20, initialPage: 3, initialSearch: 'a', initialSort: [{ key: 'id', direction: 'desc' }] });
+    return { queries, source };
+  }
+
+  it('reads every page under the conditions of the list and leaves its state alone', async () => {
+    const { queries, source } = server();
+    source.setFilters({ id: { type: 'number' } });
+    const before = source.getState();
+    const progress = vi.fn();
+    expect(await source.fetchAll({ onProgress: progress })).toEqual(all);
+    expect(queries.map((q) => [q.page, q.pageSize])).toEqual([[0, 100], [1, 100], [2, 100]]);
+    expect(queries[2]).toMatchObject({ search: 'a', filters: { id: { type: 'number' } }, sortCriteria: [{ key: 'id', direction: 'desc' }], criteria: {} });
+    expect(progress.mock.calls).toEqual([[100, 250], [200, 250], [250, 250]]);
+    expect(source.getState()).toBe(before);
+  });
+
+  it('follows a server that gives fewer rows a page than asked', async () => {
+    const { queries, source } = server(60);
+    expect(await source.fetchAll({ pageSize: 200 })).toEqual(all);
+    expect(queries.map((q) => [q.page, q.pageSize])).toEqual([[0, 200], [1, 60], [2, 60], [3, 60], [4, 60]]);
+  });
+
+  it('keeps the conditions it started with when the list changes meanwhile', async () => {
+    const { queries, source } = server();
+    const reading = source.fetchAll();
+    source.setSearch('b');
+    await reading;
+    expect(queries.map((q) => q.search)).toEqual(['a', 'a', 'a']);
+  });
+
+  it('refuses more rows than the limit after one request, and gives exactly the limit', async () => {
+    const { queries, source } = server();
+    const error = await source.fetchAll({ maxRows: 249 }).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RowLimitError);
+    expect(error).toMatchObject({ name: 'RowLimitError', total: 250, maxRows: 249 });
+    expect((error as Error).message).toContain('249');
+    expect(queries).toHaveLength(1);
+    expect(await source.fetchAll({ maxRows: 250 })).toHaveLength(250);
+  });
+
+  it('refuses a result that stops short of its count', async () => {
+    await expect(server(Infinity, 300).source.fetchAll()).rejects.toThrow('250');
+  });
+
+  it('an empty result is an empty list; a failure of the query function comes through as it is', async () => {
+    expect(await createQuerySource<Row>(async () => ({ data: [], totalCount: 0 })).fetchAll()).toEqual([]);
+    const failure = new Error('down');
+    await expect(createQuerySource<Row>(async () => { throw failure; }).fetchAll()).rejects.toBe(failure);
+  });
+
+  it('stops when aborted, also with a query function that ignores the signal', async () => {
+    const { queries, source } = server();
+    const controller = new AbortController();
+    const reading = source.fetchAll({ signal: controller.signal, onProgress: () => controller.abort() });
+    await expect(reading).rejects.toMatchObject({ name: 'AbortError' });
+    expect(queries).toHaveLength(1);
   });
 });
