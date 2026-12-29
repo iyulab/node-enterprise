@@ -161,7 +161,7 @@ const page = await svc.odataGetPage<Order>('Orders', { $count: 'true' })  // { v
 if (page.nextLink) await svc.odataGetNextPage<Order>(page.nextLink)
 await svc.odataPost<Order>('Orders', { name: 'A', note: '' })  // '' → null 정규화 + 성공 토스트
 svc.odataUrl('Orders')                                 // flex-table useODataSource 엔드포인트
-svc.sourceDefaults                                     // { baseUrl, onUnauthorized } 주입용
+svc.sourceDefaults                                     // { baseUrl, onUnauthorized, fetcher? } 주입용
 
 // custom REST — GET/POST/PUT/PATCH/DELETE 전부, 204 빈 바디 안전 파싱 포함
 await svc.apiGet<Order>('reports/summary')
@@ -193,6 +193,7 @@ await svc.apiPost<Order>('orders/7/attachments', form)
 | `odataPrefix` / `apiPrefix` | 엔드포인트 prefix (기본 `$data` / `api`) |
 | `onUnauthorized(status)` | 401 시 호출 — 리다이렉트/재진입 가드는 앱이 처리 |
 | `notify.success/error` | 토스트 훅 (생략 시 토스트 없음 — 순수). **메서드마다 걸리는 방식이 다르다 — 바로 아래 표 참조** |
+| `fetch(url, init)` | 요청을 보내는 함수(기본: 전역 `fetch`) — 토큰 · 다른 오리진을 이 서비스에만. `sourceDefaults.fetcher` 로도 실린다 |
 | `onMutated(mutation)` | 쓰기가 성공(2xx)한 뒤 한 번 — 캐시 무효화 자리. 아래 절 참조 (`0.19.0~`) |
 | `messages` | 사용자 대면 문구 (기본 영어, 지정 키만 대체) |
 | `formatError(info)` | 에러 메시지 포매팅 오버라이드 (앱별 정책) — `info` 는 `status`/`statusText`/`rawMessage`/`code`(서버의 거절 코드)/`details`(검증된 `error.details`)/`body` 를 받는다 |
@@ -382,6 +383,7 @@ if (hasPermission('orders.write')) { /* 저장 버튼 노출 */ }
 |--------|------|
 | `baseUrl` | 상대 URL 앞에 붙일 오리진 (기본 `''` = same-origin) |
 | `credentials` | fetch `credentials` 모드 (기본 `'same-origin'` — 쿠키 세션) |
+| `fetch` | 요청을 보내는 함수(기본: 전역 `fetch`) — `createODataService` 의 `fetch` 와 같은 모양 |
 | `extractLoginError` | 로그인 실패(non-401) 응답 바디에서 사용자 대면 메시지 추출 오버라이드 (기본: 봉투 `error.message` → `message` → `Message` → problem details `detail` → `title`) |
 | `permissionStore` | 권한 자동 갱신 대상 store (기본 `defaultPermissionStore`) — 격리가 필요하면 `createPermissionStore()`로 별도 store를 만들어 주입 |
 | `loginUser` | 로그인 성공 뒤 세션 사용자를 어디서 얻는가 — `'body'`(기본: 로그인 응답 본문) · `'me'`(`meUrl` 재조회 — 로그인 응답이 `{ Success, User, Token }` 같은 봉투인 서버). `LoginResult` 성공에는 응답 원문 `body` 도 실린다 |

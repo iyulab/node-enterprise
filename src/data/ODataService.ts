@@ -247,6 +247,11 @@ export interface ODataServiceConfig {
   /** custom REST 엔드포인트 prefix (기본 `api`) */
   apiPrefix?: string
   /**
+   * 요청을 보내는 함수(기본: 전역 `fetch`) — 토큰을 싣고 갱신하거나 다른 오리진으로 돌리는 일을 이 서비스에만 건다. 모든 메서드와
+   * `fetchRaw` 가 지나고, `sourceDefaults` 의 `fetcher` 로도 실려 표의 소스가 같은 길로 간다. 취소는 `init.signal` 로 받는다.
+   */
+  fetch?: (input: string, init: RequestInit) => Promise<Response>
+  /**
    * 401 응답 시 호출된다(모든 메서드 공통). 세션 만료 리다이렉트는 앱이 결정한다.
    * 재진입 가드(한 번만 리다이렉트)도 앱 콜백 쪽에서 처리한다 — 라이브러리는 status만 통지.
    */
@@ -373,7 +378,12 @@ export interface ODataService {
    * 다른 경로(`throwIfError`)와 같은 의미다. 403(인증됐지만 권한 없음)은 세션 만료가 아니므로
    * 통지하지 않고, 표가 자기 에러로 드러낸다.
    */
-  readonly sourceDefaults: { baseUrl: string; onUnauthorized: (response: Response) => void }
+  readonly sourceDefaults: {
+    baseUrl: string
+    onUnauthorized: (response: Response) => void
+    /** `config.fetch` 를 준 서비스에만 있다. */
+    fetcher?: (input: string, init: RequestInit) => Promise<Response>
+  }
 
   /** `instanceof` 판정을 위해 재노출. (모듈 export `ApiError` 와 동일 클래스) */
   readonly ApiError: typeof ApiError
@@ -435,9 +445,9 @@ export function createODataService(config: ODataServiceConfig): ODataService {
   }
 
   // baseUrl 은 우리가 URL 조립 시 직접 붙이므로 client 에는 넘기지 않는다(이중 prefix 방지).
-  const client = new HttpClient({})
+  const client = new HttpClient({ fetch: config.fetch })
   // `fetchRaw` 는 정책을 태우지 않으므로 전송의 실패도 그대로 던지는 client 를 따로 쓴다.
-  const rawClient = new HttpClient({})
+  const rawClient = new HttpClient({ fetch: config.fetch })
 
   /** 응답을 (다) 받지 못한 실패 — 런타임마다 다른 영어 원문(`Failed to fetch` 등) 대신 로캘 문구를 싣는다. */
   const noAnswer = (cause: unknown) => new ApiError(messages.networkError, 0, { cause })
@@ -786,6 +796,7 @@ export function createODataService(config: ODataServiceConfig): ODataService {
       onUnauthorized: (response: Response) => {
         if (response.status === 401) config.onUnauthorized?.(401)
       },
+      ...(config.fetch ? { fetcher: config.fetch } : {}),
     },
     ApiError,
   }

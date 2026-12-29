@@ -24,6 +24,7 @@ export const svc = createODataService({
 | `apiPrefix` | `string` | `'api'` | REST path prefix → `${baseUrl}/${apiPrefix}/path` |
 | `onUnauthorized` | `(status) => void` | — | Called on 401. Redirects and re-entry guards are the app's job |
 | `notify` | `{ success?, error? }` | — | Toast hooks. Omit for no toasts |
+| `fetch` | `(url: string, init: RequestInit) => Promise<Response>` | global `fetch` | Sends every request of this service (and of tables given `sourceDefaults`) — put a bearer token, its refresh, or another origin here instead of replacing `window.fetch` |
 | `onMutated` | `(mutation) => void` | — | Called once after each successful write |
 | `messages` | `Partial<ODataServiceMessages>` | Locale registry | Override only the keys you set |
 | `serverMessages` | `'always' \| 'domain-codes'` | `'always'` | When the server's rejection sentence is shown |
@@ -56,7 +57,7 @@ When no response arrives (offline, connection refused, or the connection closes 
 |---|---|
 | `odataUrl(entity)` | `${baseUrl}/${odataPrefix}/${entity}` |
 | `apiUrl(path)` | `${baseUrl}/${apiPrefix}/${path}` (leading `/` stripped) |
-| `sourceDefaults` | `{ baseUrl, onUnauthorized }` for table data sources with their own fetcher (e.g. `useODataSource` from `@iyulab/flex-table/react`) so they get the same 401 handling. `onUnauthorized(response)` forwards only a 401 — a 403 is not a session expiry and stays the table's own error |
+| `sourceDefaults` | `{ baseUrl, onUnauthorized }` — and `fetcher` when the service was given `fetch` — for table data sources with their own fetcher (e.g. `useODataSource` from `@iyulab/flex-table/react`) so they get the same 401 handling. `onUnauthorized(response)` forwards only a 401 — a 403 is not a session expiry and stays the table's own error |
 | `ApiError` | The `ApiError` class, for `instanceof` without an extra import |
 
 ## Reads

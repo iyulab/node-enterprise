@@ -101,6 +101,11 @@ export interface AuthClientConfig<TUser> {
   baseUrl?: string
   /** fetch credentials 모드(기본 'same-origin' — 쿠키 세션). */
   credentials?: RequestCredentials
+  /**
+   * 요청을 보내는 함수(기본: 전역 `fetch`) — 화면과 다른 오리진의 서버에 토큰으로 로그인하는 앱이 이 클라이언트의 전송만 바꾼다.
+   * 토큰 · 갱신은 앱의 정책이다. `createODataService` 의 `fetch` 와 같은 모양이라 함수 하나를 함께 쓴다.
+   */
+  fetch?: (input: string, init: RequestInit) => Promise<Response>
   /** 사용자 대면 문구. 지정한 키만 쓰고, 나머지는 패키지 로캘 레지스트리(`messages` — 영어 · 한국어 내장)를 따른다. */
   messages?: Partial<AuthClientMessages>
   /**
@@ -180,6 +185,7 @@ export function createAuthClient<TUser, TCredentials = Record<string, unknown>>(
   const policy = config.serverMessages
   const credentials: RequestCredentials = config.credentials ?? 'same-origin'
   const baseUrl = config.baseUrl ?? ''
+  const send = (input: string, init: RequestInit) => (config.fetch ?? fetch)(input, init)
   const store = config.permissionStore ?? defaultPermissionStore
   const url = (u: string) => (baseUrl && u.startsWith('/') ? `${baseUrl}${u}` : u)
 
@@ -199,7 +205,7 @@ export function createAuthClient<TUser, TCredentials = Record<string, unknown>>(
     const signal = options?.signal
     let res: Response
     try {
-      res = await fetch(url(config.meUrl), { credentials, signal })
+      res = await send(url(config.meUrl), { credentials, signal })
     } catch (cause) {
       return { status: 'unknown', error: noAnswer(signal, cause) }
     }
@@ -226,7 +232,7 @@ export function createAuthClient<TUser, TCredentials = Record<string, unknown>>(
     const signal = options?.signal
     let res: Response
     try {
-      res = await fetch(url(config.loginUrl), {
+      res = await send(url(config.loginUrl), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials,
@@ -270,7 +276,7 @@ export function createAuthClient<TUser, TCredentials = Record<string, unknown>>(
     const signal = options?.signal
     let res: Response
     try {
-      res = await fetch(url(config.logoutUrl), { method: 'POST', credentials, signal })
+      res = await send(url(config.logoutUrl), { method: 'POST', credentials, signal })
     } catch (cause) {
       const error = noAnswer(signal, cause)
       return { ok: false, message: error.message, error }

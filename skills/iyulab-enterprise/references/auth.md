@@ -31,6 +31,7 @@ export const auth = createAuthClient<User, { Username: string; Password: string 
 | `logoutUrl` | `string` | required | Logout endpoint (POST) |
 | `baseUrl` | `string` | `''` | Prefixed to URLs that start with `/` (empty = same origin) |
 | `credentials` | `RequestCredentials` | `'same-origin'` | `fetch` credentials mode (cookie session) |
+| `fetch` | `(url: string, init: RequestInit) => Promise<Response>` | global `fetch` | Sends the three requests — the same function `createODataService` takes |
 | `messages` | `Partial<AuthClientMessages>` | Locale registry | Override only the keys you set (the rest follow the `messages` locale namespace) |
 | `serverMessages` | `'always' \| 'domain-codes'` | `'always'` | When the server's rejection sentence is shown — same as the data service |
 | `extractLoginError` | `(body) => string \| undefined` | `body.Message ?? body.message` | Server message for non-401 login failures |
