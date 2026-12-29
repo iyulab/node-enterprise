@@ -117,7 +117,8 @@ criteria.toggle('category', 'Repair');  // a bar
   Back open the same list. What the address says wins at the start. Several values repeat the name (`?category=A&category=B`),
   and an initial value the reader has cleared is written empty (`?status=`). `params` renames a criterion or leaves it out
   (`null`); `history: 'push'` makes each change a step for Back (default `replace`). It returns the function that stops it —
-  call it when the screen goes away.
+  call it when the screen goes away. When a router follows a link that carries criteria (`?status=late`) and the screen stays,
+  the browser says nothing: call `read()` on what was returned, e.g. from the property the route hands its query to.
 
 ## The list skeleton: `u-list-page`
 

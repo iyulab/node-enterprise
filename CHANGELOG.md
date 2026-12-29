@@ -1,5 +1,13 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- **`bindCriteriaToLocation(...).read()` reads the address again.** A link that carries criteria (`?status=late`) followed by the
+  router on the same screen changes the address without telling the page, so the list kept its old criteria. Call `read()` when
+  the route changes; what is returned is still the function that ends the binding.
+
 ## [0.44.0] - 2026-12-30
 
 ### Added

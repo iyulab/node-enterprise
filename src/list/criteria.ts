@@ -156,6 +156,16 @@ export interface CriteriaLocationOptions<K extends string = string> {
   history?: 'replace' | 'push';
 }
 
+/** 주소와의 묶음 — 부르면 푼다. */
+export interface CriteriaLocationBinding {
+  (): void;
+  /**
+   * 주소를 다시 읽는다 — 주소에 있는 기준은 그 값으로, 없는 것은 처음 값으로. 라우터가 링크를 따라 같은 화면의 다른 주소로
+   * 갔을 때 부른다: 브라우저는 뒤로 · 앞으로만 알리고 `pushState` 는 알리지 않는다.
+   */
+  read(): void;
+}
+
 /**
  * 기준을 주소의 질의 문자열에 묶는다 — 새로 고침 · 공유한 주소 · 뒤로 가기가 같은 목록을 연다. 묶는 순간 주소에 있는 이름은 주소가
  * 이기고, 그 뒤로는 기준이 바뀌면 주소를, 뒤로 · 앞으로 가면 기준을 고친다. 주소의 다른 이름과 `#` 은 남는다.
@@ -164,9 +174,11 @@ export interface CriteriaLocationOptions<K extends string = string> {
  * - 처음 값 그대로인 기준은 적지 않고, 처음 값이 있는데 푼 기준은 빈 값으로 적는다(`?status=`) — 적지 않으면 새로 고칠 때
  *   처음 값이 되살아난다.
  *
- * @returns 묶음을 푸는 함수
+ * - 화면이 그대로인 채 라우터가 주소를 바꾸면(기준이 든 링크 — `<a href="?status=late">`) 돌려받은 것의 `read()` 를 부른다.
+ *
+ * @returns 묶음을 푸는 함수 — `read()` 는 주소를 다시 읽는다
  */
-export function bindCriteriaToLocation<T, K extends string>(criteria: Criteria<T, K>, options: CriteriaLocationOptions<K> = {}): () => void {
+export function bindCriteriaToLocation<T, K extends string>(criteria: Criteria<T, K>, options: CriteriaLocationOptions<K> = {}): CriteriaLocationBinding {
   const param = (name: K): string | null => {
     const as = options.params?.[name];
     return as === undefined ? name : as;
@@ -203,8 +215,8 @@ export function bindCriteriaToLocation<T, K extends string>(criteria: Criteria<T
   fromLocation('keep');
   const unsubscribe = criteria.subscribe(toLocation);
   window.addEventListener('popstate', onPopState);
-  return () => {
+  return Object.assign(() => {
     unsubscribe();
     window.removeEventListener('popstate', onPopState);
-  };
+  }, { read: onPopState });
 }

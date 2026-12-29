@@ -164,6 +164,25 @@ describe('bindCriteriaToLocation', () => {
     expect(criteria.values).toEqual({ status: 'open' });
   });
 
+  it('read() takes the address a router moved to on the same screen, and writes nothing back', () => {
+    open('?keep=1&category=A&q=bolt');
+    const criteria = make('open');
+    const binding = bindCriteriaToLocation(criteria);
+    stop = binding;
+    history.pushState({ at: 7 }, '', '?keep=1&status=closed');
+    expect(criteria.getAll('category')).toEqual(['A']);
+    let changes = 0;
+    criteria.subscribe(() => { changes++; });
+    binding.read();
+    expect(criteria.values).toEqual({ status: 'closed' });
+    expect(changes).toBe(1);
+    expect(location.search).toBe('?keep=1&status=closed');
+    expect(history.state).toEqual({ at: 7 });
+    history.pushState(null, '', '?keep=1');
+    binding.read();
+    expect(criteria.values).toEqual({ status: 'open' });
+  });
+
   it('params renames one and keeps another out of the address', () => {
     open('?text=pump&status=closed');
     const criteria = bind(make(), { params: { q: 'text', status: null } });
